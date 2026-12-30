@@ -228,7 +228,7 @@
     drawItem(1, `Tiền thuê phòng (tháng ${inv.nextPeriod.slice(1)})`, inv.nextPeriod, "1 tháng", fmtVND(inv.rent), fmtVND(inv.rent), null);
     drawItem(
       2,
-      "Tiền điện phòng (công tơ riêng)",
+      "Tiền điện phòng",
       inv.curPeriod,
       `${inv.roomKwh} kWh`,
       fmtVND(inv.elecPrice),
@@ -239,7 +239,7 @@
     );
     drawItem(
       3,
-      `Điện vệ sinh ${inv.floor} (tỷ lệ TV)`,
+      "Điện vệ sinh",
       inv.curPeriod,
       `${inv.wcShareKwhText || "0"} kWh`,
       fmtVND(inv.wcPrice || inv.elecPrice),
