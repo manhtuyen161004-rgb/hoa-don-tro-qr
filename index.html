@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1B365D" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HĐ Trọ QR" />
+  <title>Hóa đơn trọ QR</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <h1 class="app-header-title">Hóa đơn trọ QR</h1>
+      <p class="app-header-sub" id="hdr-address">Số 2, Ngõ 203/3/2 Kim Ngưu, Vĩnh Tuy, Hà Nội</p>
+    </div>
+    <button type="button" class="offline-pill" id="offline-status" title="Trạng thái lưu trữ &amp; đồng bộ đám mây">Offline OK</button>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: HÓA ĐƠN 3 PHÒNG -->
+    <section id="tab-invoices" class="tab-panel active">
+      <div class="card">
+        <div class="card-title">
+          <span>Chọn tháng / năm xem hóa đơn</span>
+        </div>
+        <div class="selector-row">
+          <div class="field">
+            <label for="view-month">Tháng</label>
+            <select id="view-month"></select>
+          </div>
+          <div class="field">
+            <label for="view-year">Năm</label>
+            <select id="view-year"></select>
+          </div>
+        </div>
+        <div class="period-meta">
+          <span>Kỳ điện &amp; DV: <strong id="meta-cur-period">T12/2026</strong></span>
+          <span>Tiền nhà: <strong id="meta-next-period">T01/2027</strong></span>
+          <span>Hạn TT: <strong id="meta-due-date">05/01/2027</strong></span>
+        </div>
+        <div class="export-bar">
+          <button type="button" class="btn btn-navy btn-block" id="btn-export-all">
+            Xuất ảnh JPG các hóa đơn
+          </button>
+        </div>
+      </div>
+
+      <div id="invoices-container"></div>
+    </section>
+
+    <!-- TAB 2: NHẬP ĐIỆN & LƯU TRỮ -->
+    <section id="tab-meters" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>Nhập chỉ số điện hàng tháng</span>
+          <span class="status-badge badge-new" id="entry-status-badge">• Chưa lưu</span>
+        </div>
+        <div class="selector-row">
+          <div class="field">
+            <label for="entry-month">Tháng nhập</label>
+            <select id="entry-month"></select>
+          </div>
+          <div class="field">
+            <label for="entry-year">Năm nhập</label>
+            <select id="entry-year"></select>
+          </div>
+        </div>
+        <div style="margin-top:10px" id="meter-inputs-container"></div>
+        <div style="margin-top:10px">
+          <button type="button" class="btn btn-teal btn-block" id="btn-update-meters">CẬP NHẬT</button>
+        </div>
+        <p class="help-text">
+          • Bạn có thể cập nhật <strong>riêng 1 đồng hồ</strong> bằng nút <strong>Lưu / Sửa</strong> ngay trên từng ô, hoặc nhập các ô muốn đổi rồi bấm <strong>CẬP NHẬT</strong> bên dưới (các ô để trống sẽ giữ nguyên số cũ).<br />
+          • Bấm vào 1 dòng trong sổ bên dưới để tải nhanh số của tháng đó lên sửa.
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Lưu trữ số điện các tháng</span>
+          <button type="button" class="btn btn-light btn-sm" id="btn-toggle-kwh">Xem kWh</button>
+        </div>
+        <div class="table-scroll">
+          <table class="hist-table" id="history-table">
+            <thead id="history-thead">
+              <tr>
+                <th>Tháng</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: QUẢN LÝ PHÒNG & CÀI ĐẶT -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="card cloud-card" id="cloud-sync-card">
+        <div class="card-title">
+          <span>1. Đồng bộ đám mây (tự động sao lưu)</span>
+          <span class="status-badge badge-vacant" id="cloud-badge">Chưa bật</span>
+        </div>
+
+        <div id="cloud-auth-box">
+          <p class="help-text" style="margin-top:0;margin-bottom:10px">
+            Đăng nhập bằng <strong>Google</strong> để tự động sao lưu lên đám mây Firebase (Firestore) — mở link trên điện thoại hoặc máy tính khác sẽ thấy ngay cùng dữ liệu và mã QR. Không sợ bị tạm dừng khi ít mở app.
+          </p>
+          <button type="button" class="btn btn-google btn-block" id="btn-cloud-google">
+            <svg class="google-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.4H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/>
+              <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1C3.3 21.4 7.3 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.3 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.3C.5 8.2 0 10.1 0 12s.5 3.8 1.3 5.4l4-3.1z"/>
+              <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C18 1.2 15.2 0 12 0 7.3 0 3.3 2.6 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/>
+            </svg>
+            <span>Đăng nhập bằng Google</span>
+          </button>
+          <div class="cloud-msg" id="cloud-auth-msg" hidden></div>
+        </div>
+
+        <div id="cloud-signedin-box" hidden>
+          <div class="cloud-meta">
+            <div>Tài khoản Google: <strong id="cloud-user-email"></strong></div>
+            <div>Lần đồng bộ gần nhất: <strong id="cloud-last-sync">Chưa đồng bộ</strong></div>
+          </div>
+          <div class="cloud-msg cloud-msg-err" id="cloud-sync-err" hidden></div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-teal" id="btn-cloud-sync-now">Đồng bộ ngay</button>
+            <button type="button" class="btn btn-light" id="btn-cloud-signout">Đăng xuất</button>
+          </div>
+          <p class="help-text">
+            Mỗi lần bạn lưu/sửa số điện, cấu hình phòng hoặc đổi mã QR, app tự động sao lưu lên Google Firestore (khi mất mạng sẽ lưu trên máy và đẩy lên ngay khi có mạng).
+          </p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>2. Thông tin nhà trọ &amp; Ngân hàng</span></div>
+        <div class="room-grid-2">
+          <div class="field">
+            <label for="cfg-landlord">Chủ nhà trọ</label>
+            <input type="text" id="cfg-landlord" />
+          </div>
+          <div class="field">
+            <label for="cfg-phone">SĐT / Zalo chủ trọ</label>
+            <input type="tel" id="cfg-phone" placeholder="Ví dụ: 0912345678" />
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:8px">
+          <label for="cfg-address">Địa chỉ nhà</label>
+          <input type="text" id="cfg-address" />
+        </div>
+        <div class="room-grid-2">
+          <div class="field">
+            <label for="cfg-bank-bin">Ngân hàng (tạo mã thanh toán)</label>
+            <select id="cfg-bank-bin"></select>
+          </div>
+          <div class="field">
+            <label for="cfg-due-day">Hạn thanh toán (ngày tháng sau)</label>
+            <input type="number" id="cfg-due-day" min="1" max="28" inputmode="numeric" />
+          </div>
+        </div>
+        <div class="room-grid-2" id="cfg-bank-custom-row" hidden>
+          <div class="field">
+            <label for="cfg-bank">Tên ngân hàng hiển thị</label>
+            <input type="text" id="cfg-bank" placeholder="Ví dụ: Ngân hàng XYZ" />
+          </div>
+          <div class="field">
+            <label for="cfg-bank-bin-custom">Mã BIN NAPAS (6 số)</label>
+            <input type="text" id="cfg-bank-bin-custom" maxlength="6" inputmode="numeric" placeholder="Ví dụ: 970422" />
+          </div>
+        </div>
+        <div class="room-grid-2">
+          <div class="field">
+            <label for="cfg-holder">Chủ tài khoản</label>
+            <input type="text" id="cfg-holder" />
+          </div>
+          <div class="field">
+            <label for="cfg-stk">Số tài khoản (STK)</label>
+            <input type="text" id="cfg-stk" inputmode="numeric" />
+          </div>
+        </div>
+        <div class="qr-mgmt-box qr-dynamic-box">
+          <div class="qr-mgmt-preview qr-dynamic-preview">
+            <img id="cfg-qr-preview" src="./icons/vietqr.png" alt="Xem trước mã thanh toán VietQR" />
+          </div>
+          <div class="qr-mgmt-controls">
+            <div class="qr-mgmt-title">Mã thanh toán VietQR động (100% offline)</div>
+            <div class="qr-mgmt-status" id="cfg-qr-status">Tự động điền sẵn số tiền &amp; nội dung CK</div>
+            <div class="help-text">
+              Mỗi hóa đơn tự tạo mã QR thanh toán riêng theo đúng <strong>tổng tiền</strong> và <strong>nội dung chuyển khoản</strong> của phòng/tháng đó. Khách quét bằng app ngân hàng là thanh toán ngay — không cần tự nhập tiền.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>3. Công tơ điện vệ sinh riêng từng tầng</span></div>
+        <div class="room-grid-2">
+          <div class="field">
+            <label for="cfg-wct3-price">Đơn giá VS T3 (₫/số)</label>
+            <input type="number" id="cfg-wct3-price" min="0" inputmode="numeric" />
+          </div>
+          <div class="field">
+            <label for="cfg-wct3-init">CS đầu kỳ VS T3 (T10/2026)</label>
+            <input type="number" id="cfg-wct3-init" min="0" inputmode="numeric" />
+          </div>
+        </div>
+        <div class="room-grid-2">
+          <div class="field">
+            <label for="cfg-wct4-price">Đơn giá VS T4 (₫/số)</label>
+            <input type="number" id="cfg-wct4-price" min="0" inputmode="numeric" />
+          </div>
+          <div class="field">
+            <label for="cfg-wct4-init">CS đầu kỳ VS T4 (T10/2026)</label>
+            <input type="number" id="cfg-wct4-init" min="0" inputmode="numeric" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>4. Quản lý 4 phòng (tối đa 2 thành viên / phòng)</span></div>
+        <div id="rooms-mgmt-container"></div>
+        <button type="button" class="btn btn-teal btn-block" id="btn-save-settings">Lưu cấu hình phòng &amp; thông tin</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>5. Sao lưu &amp; Khôi phục file JSON (phụ)</span></div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-slate" id="btn-backup">Sao lưu JSON</button>
+          <button type="button" class="btn btn-light" id="btn-restore">Khôi phục JSON</button>
+        </div>
+        <input type="file" id="file-restore" accept="application/json,.json" hidden />
+        <button type="button" class="btn btn-danger-outline btn-block" style="margin-top:8px" id="btn-reset">
+          Đặt lại dữ liệu gốc (theo Excel v5)
+        </button>
+        <p class="help-text">
+          Ngoài đồng bộ đám mây tự động ở mục 1, bạn vẫn có thể bấm <strong>Sao lưu JSON</strong> để giữ thêm 1 bản dự phòng trên máy/Zalo.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button type="button" class="nav-btn active" data-tab="tab-invoices">
+      <span class="ico">🧾</span>
+      <span>Hóa đơn</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="tab-meters">
+      <span class="ico">⚡</span>
+      <span>Nhập điện</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="tab-settings">
+      <span class="ico">⚙️</span>
+      <span>Quản lý</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="./qrcode.js"></script>
+  <script src="./vietqr.js"></script>
+  <script src="./invoice-canvas.js"></script>
+  <script src="./cloud-sync.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
