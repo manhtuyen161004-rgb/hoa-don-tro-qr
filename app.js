@@ -327,7 +327,7 @@
 
     const roomKey = ["", "pn1T3", "pn1T4", "pn2T4"][roomIdx];
     const wcKey = roomIdx === 1 ? "vsT3" : "vsT4";
-    const wcPrice = roomIdx === 1 ? Number(cfg.wcT3Price) || 0 : Number(cfg.wcT4Price) || 0;
+    const wcPrice = Number(room.elecPrice) || 0;
 
     const hasRoomMeter = Boolean(curRow && isNumVal(curRow[roomKey]));
     const hasWcMeter = Boolean(curRow && isNumVal(curRow[wcKey]));
@@ -1095,9 +1095,7 @@
     document.getElementById("cfg-due-day").value = cfg.dueDay;
     document.getElementById("cfg-holder").value = cfg.bankHolder;
     document.getElementById("cfg-stk").value = cfg.bankStk;
-    document.getElementById("cfg-wct3-price").value = cfg.wcT3Price;
     document.getElementById("cfg-wct3-init").value = cfg.wcT3Init;
-    document.getElementById("cfg-wct4-price").value = cfg.wcT4Price;
     document.getElementById("cfg-wct4-init").value = cfg.wcT4Init;
 
     updateSettingsQrPreview();
@@ -1133,7 +1131,7 @@
         </div>
         <div class="room-grid-2">
           <div class="field">
-            <label>Giá điện riêng (₫/số)</label>
+            <label>Giá điện (₫/số)</label>
             <input type="number" class="rm-ep" value="${rm.elecPrice}" inputmode="numeric" />
           </div>
           <div class="field">
@@ -1189,9 +1187,7 @@
     cfg.dueDay = Math.min(28, Math.max(1, Number(document.getElementById("cfg-due-day").value) || 5));
     cfg.bankHolder = document.getElementById("cfg-holder").value.trim();
     cfg.bankStk = document.getElementById("cfg-stk").value.trim();
-    cfg.wcT3Price = Math.max(0, Number(document.getElementById("cfg-wct3-price").value) || 0);
     cfg.wcT3Init = Math.max(0, Number(document.getElementById("cfg-wct3-init").value) || 0);
-    cfg.wcT4Price = Math.max(0, Number(document.getElementById("cfg-wct4-price").value) || 0);
     cfg.wcT4Init = Math.max(0, Number(document.getElementById("cfg-wct4-init").value) || 0);
 
     document.querySelectorAll(".room-mgmt").forEach((card) => {
