@@ -32,10 +32,6 @@
         bankHolder: "THAI QUANG BINH",
         bankStk: "300306789",
         dueDay: 5,
-        wcT3Price: 3000,
-        wcT3Init: 210,
-        wcT4Price: 3000,
-        wcT4Init: 260,
         rooms: [
           {
             id: "chu_t3",
@@ -46,7 +42,6 @@
             rent: 0,
             elecPrice: 3000,
             svcPrice: 0,
-            initMeter: 0,
             members: [
               { name: "Chủ nhà (Tầng 3)", phone: "" },
               { name: "", phone: "" }
@@ -61,7 +56,6 @@
             rent: 3000000,
             elecPrice: 3000,
             svcPrice: 100000,
-            initMeter: 1200,
             members: [
               { name: "", phone: "" },
               { name: "", phone: "" }
@@ -76,7 +70,6 @@
             rent: 2500000,
             elecPrice: 3000,
             svcPrice: 100000,
-            initMeter: 850,
             members: [
               { name: "Phan Mạnh Tuyển", phone: "037895540" },
               { name: "Nguyễn Phúc Nguyên", phone: "0918926219" }
@@ -91,7 +84,6 @@
             rent: 3000000,
             elecPrice: 3000,
             svcPrice: 100000,
-            initMeter: 540,
             members: [
               { name: "Huyền", phone: "09xx xxx 005" },
               { name: "", phone: "" }
@@ -101,6 +93,15 @@
       },
       // Saved electricity readings (sorted by YYYY-MM)
       meters: [
+        {
+          ym: "2026-10",
+          vsT3: 210,
+          pn1T3: 1200,
+          vsT4: 260,
+          pn1T4: 850,
+          pn2T4: 540,
+          savedAt: "Đầu kỳ (MẪU)"
+        },
         {
           ym: "2026-11",
           vsT3: 240,
@@ -141,13 +142,47 @@
   let showKwh = false;
   let swReady = false;
 
+  // Chuyển các số đầu kỳ T10/2026 cũ (nếu có) thành 1 dòng 2026-10 trong sổ Nhập điện để không mất dữ liệu
+  function migrateLegacyInitMeters(st) {
+    if (!st || !st.config || !Array.isArray(st.config.rooms) || !Array.isArray(st.meters)) return st;
+    const cfg = st.config;
+    const r = cfg.rooms;
+    const legacyVals = {
+      vsT3: isNumVal(cfg.wcT3Init) ? Number(cfg.wcT3Init) : null,
+      pn1T3: r[1] && isNumVal(r[1].initMeter) ? Number(r[1].initMeter) : null,
+      vsT4: isNumVal(cfg.wcT4Init) ? Number(cfg.wcT4Init) : null,
+      pn1T4: r[2] && isNumVal(r[2].initMeter) ? Number(r[2].initMeter) : null,
+      pn2T4: r[3] && isNumVal(r[3].initMeter) ? Number(r[3].initMeter) : null
+    };
+    const hasPositiveLegacy = Object.values(legacyVals).some((v) => v !== null && v > 0);
+    const hasOct2026 = st.meters.some((row) => row && row.ym === "2026-10");
+    if (hasPositiveLegacy && !hasOct2026) {
+      st.meters.push({
+        ym: "2026-10",
+        vsT3: legacyVals.vsT3,
+        pn1T3: legacyVals.pn1T3,
+        vsT4: legacyVals.vsT4,
+        pn1T4: legacyVals.pn1T4,
+        pn2T4: legacyVals.pn2T4,
+        savedAt: "Chuyển từ CS đầu kỳ"
+      });
+      st.meters.sort((a, b) => a.ym.localeCompare(b.ym));
+    }
+    delete cfg.wcT3Init;
+    delete cfg.wcT4Init;
+    cfg.rooms.forEach((rm) => {
+      if (rm && "initMeter" in rm) delete rm.initMeter;
+    });
+    return st;
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.config && Array.isArray(parsed.config.rooms) && Array.isArray(parsed.meters)) {
-          return parsed;
+          return migrateLegacyInitMeters(parsed);
         }
       }
     } catch (_) {
@@ -245,18 +280,6 @@
     return room.members.filter((m) => (m.name || "").trim().length > 0).length;
   }
 
-  function getBaseline() {
-    const r = state.config.rooms;
-    return {
-      ym: "2026-10",
-      vsT3: Number(state.config.wcT3Init) || 0,
-      pn1T3: Number(r[1].initMeter) || 0,
-      vsT4: Number(state.config.wcT4Init) || 0,
-      pn1T4: Number(r[2].initMeter) || 0,
-      pn2T4: Number(r[3].initMeter) || 0
-    };
-  }
-
   function sortMeters() {
     state.meters.sort((a, b) => a.ym.localeCompare(b.ym));
   }
@@ -281,8 +304,7 @@
 
   function getPrevReadings(targetYM) {
     sortMeters();
-    const base = getBaseline();
-    const prev = { ...base };
+    const prev = { vsT3: 0, pn1T3: 0, vsT4: 0, pn1T4: 0, pn2T4: 0 };
     for (const key of ["vsT3", "pn1T3", "vsT4", "pn1T4", "pn2T4"]) {
       for (const row of state.meters) {
         if (row.ym < targetYM && isNumVal(row[key])) {
@@ -853,9 +875,8 @@
 
   function validatePeriodForSave() {
     const y = state.entryYear;
-    const m = state.entryMonth;
-    if (y < 2026 || (y === 2026 && m < 11)) {
-      alert("Hóa đơn chỉ bắt đầu từ Tháng 11 năm 2026 trở đi!");
+    if (y < 2026) {
+      alert("Năm nhập chỉ số phải từ 2026 trở đi!");
       return false;
     }
     return true;
@@ -974,18 +995,15 @@
     }
     const tbody = document.getElementById("history-tbody");
     tbody.innerHTML = "";
-    const base = getBaseline();
 
-    const baseTr = document.createElement("tr");
-    baseTr.className = "baseline";
-    baseTr.innerHTML = `
-      <td>T10/26 (Gốc)</td>
-      ${activeDefs.map((d) => `<td>${base[d.key]}</td>`).join("")}
-      <td>-</td>
-    `;
-    tbody.appendChild(baseTr);
+    if (!state.meters.length) {
+      const emptyTr = document.createElement("tr");
+      emptyTr.innerHTML = `<td colspan="${activeDefs.length + 2}" style="text-align:center;color:#64748B;padding:12px">Chưa có số điện nào được lưu.</td>`;
+      tbody.appendChild(emptyTr);
+      return;
+    }
 
-    const lastVal = { ...base };
+    const lastVal = {};
     for (const row of state.meters) {
       const [yy, mm] = row.ym.split("-").map(Number);
       // Tính toán đủ 5 đồng hồ để giữ chính xác kWh khi ẩn/hiện lại phòng
@@ -996,7 +1014,13 @@
           cellMap[k] = "—";
         } else {
           const num = Number(row[k]);
-          cellMap[k] = showKwh ? Math.max(0, num - lastVal[k]) : num;
+          if (showKwh) {
+            cellMap[k] = Object.prototype.hasOwnProperty.call(lastVal, k)
+              ? Math.max(0, num - lastVal[k])
+              : "—";
+          } else {
+            cellMap[k] = num;
+          }
           lastVal[k] = num;
         }
       }
@@ -1095,8 +1119,6 @@
     document.getElementById("cfg-due-day").value = cfg.dueDay;
     document.getElementById("cfg-holder").value = cfg.bankHolder;
     document.getElementById("cfg-stk").value = cfg.bankStk;
-    document.getElementById("cfg-wct3-init").value = cfg.wcT3Init;
-    document.getElementById("cfg-wct4-init").value = cfg.wcT4Init;
 
     updateSettingsQrPreview();
 
@@ -1119,15 +1141,9 @@
           <span class="room-chip">${ppl} TV · VS tầng ${pct}%</span>
         </div>
         ${rm.isOwner ? "" : `
-        <div class="room-grid-2">
-          <div class="field">
-            <label>Giá phòng / tháng (₫)</label>
-            <input type="number" class="rm-rent" value="${rm.rent}" inputmode="numeric" />
-          </div>
-          <div class="field">
-            <label>CS điện đầu kỳ (T10/2026)</label>
-            <input type="number" class="rm-init" value="${rm.initMeter}" inputmode="numeric" />
-          </div>
+        <div class="field" style="margin-bottom:8px">
+          <label>Giá phòng / tháng (₫)</label>
+          <input type="number" class="rm-rent" value="${rm.rent}" inputmode="numeric" />
         </div>
         <div class="room-grid-2">
           <div class="field">
@@ -1187,15 +1203,12 @@
     cfg.dueDay = Math.min(28, Math.max(1, Number(document.getElementById("cfg-due-day").value) || 5));
     cfg.bankHolder = document.getElementById("cfg-holder").value.trim();
     cfg.bankStk = document.getElementById("cfg-stk").value.trim();
-    cfg.wcT3Init = Math.max(0, Number(document.getElementById("cfg-wct3-init").value) || 0);
-    cfg.wcT4Init = Math.max(0, Number(document.getElementById("cfg-wct4-init").value) || 0);
 
     document.querySelectorAll(".room-mgmt").forEach((card) => {
       const idx = Number(card.dataset.ridx);
       const rm = cfg.rooms[idx];
       if (!rm.isOwner) {
         rm.rent = Math.max(0, Number(card.querySelector(".rm-rent").value) || 0);
-        rm.initMeter = Math.max(0, Number(card.querySelector(".rm-init").value) || 0);
         rm.elecPrice = Math.max(0, Number(card.querySelector(".rm-ep").value) || 0);
         rm.svcPrice = Math.max(0, Number(card.querySelector(".rm-sp").value) || 0);
       }
@@ -1229,7 +1242,7 @@
         if (!parsed.config || !Array.isArray(parsed.config.rooms) || !Array.isArray(parsed.meters)) {
           throw new Error("invalid");
         }
-        state = parsed;
+        state = migrateLegacyInitMeters(parsed);
         persistState(true);
         initSelectors();
         renderInvoices();
@@ -1477,7 +1490,7 @@
           const prevEntryY = state.entryYear;
           const prevViewM = state.viewMonth;
           const prevViewY = state.viewYear;
-          state = remoteState;
+          state = migrateLegacyInitMeters(remoteState);
           if (userChangedPeriodThisSession) {
             state.entryMonth = prevEntryM;
             state.entryYear = prevEntryY;
